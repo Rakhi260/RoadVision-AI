@@ -1,0 +1,46 @@
+# Virtual environment
+.venv*/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Model files
+*.onnx
+*.pth
+yolo11s.pt
+yolo11n.pt
+yolo26n.pt
+weights/
+
+# Dataset
+RDD2020/
+Dataset/
+extra_data/
+prepared_dataset/
+*.tar.gz
+*.zip
+
+# Training and prediction outputs
+runs/
+predictions/
+results/
+
+# Environment variables
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Private report (never commit)
+PATENT_TECH_REPORT.md
+
+# Local non-road images for scripts/test_road_gate.py (not redistributable)
+test_images/non_road/
