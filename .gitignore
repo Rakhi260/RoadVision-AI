@@ -44,3 +44,7 @@ PATENT_TECH_REPORT.md
 
 # Local non-road images for scripts/test_road_gate.py (not redistributable)
 test_images/non_road/
+
+# React frontend
+frontend/node_modules/
+frontend/dist/
