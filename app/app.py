@@ -893,8 +893,7 @@ elif page == "About Project":
 ├── severity/
 │   └── severity.py                   # Severity calculation logic
 ├── test_images/                      # Sample road images
-├── notebook/
-│   └── RoadVisionRakhi.ipynb         # Training notebook
+├── notebook/                         # Training notebook
 └── requirements.txt""", language="text")
 
     st.markdown('<div class="section-heading">Running the Application</div>', unsafe_allow_html=True)
