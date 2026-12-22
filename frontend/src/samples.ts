@@ -9,7 +9,7 @@ export interface Sample {
  * Titles and notes describe what the current model (YOLO11s v2) returns.
  */
 export const SAMPLES: Sample[] = [
-  { file: 'road1.jpg', title: 'Potholes', note: '5 potholes · Severe' },
+  { file: 'road1.jpg', title: 'Potholes', note: '4 potholes · Severe' },
   { file: 'road3.jpg', title: 'Cracked road', note: '3 cracks · Severe' },
   { file: 'road4.jpg', title: 'Clean road', note: 'No damage' },
 ]

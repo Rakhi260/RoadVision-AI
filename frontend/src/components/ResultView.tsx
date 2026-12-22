@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CLASS_ORDER, classColor, countNoun, damageSummary, percent, plural } from '../lib'
 import type { AnalyzeOk } from '../types'
 import ImageWithBoxes from './ImageWithBoxes'
@@ -16,9 +16,16 @@ const card = 'rounded-2xl border border-asphalt-600 bg-asphalt-800/90 p-4 shadow
 const cardTitle = 'font-display text-sm font-bold tracking-[0.14em] text-asphalt-300 uppercase'
 
 export default function ResultView({ result, previewUrl, fileName, onReset }: Props) {
-  const [showPossible, setShowPossible] = useState(true)
+  // Possible (low-confidence) damage is hidden by default, on the image and in the table.
+  const [showPossible, setShowPossible] = useState(false)
+  const [showPossibleRows, setShowPossibleRows] = useState(false)
+  const [showCoords, setShowCoords] = useState(false)
   const { severity, counts, detections } = result
-  const visible = showPossible ? detections : detections.filter((d) => d.tier === 'confirmed')
+  const confirmed = detections.filter((d) => d.tier === 'confirmed')
+  const possible = detections.filter((d) => d.tier === 'possible')
+  const onImage = showPossible ? [...confirmed, ...possible] : confirmed
+  // Table: confirmed rows first, possible rows only when asked for.
+  const rows = showPossibleRows ? [...confirmed, ...possible] : confirmed
   const goodRoad = counts.confirmed === 0
   const severe = severity.level === 'Severe'
   const summary = damageSummary(counts.per_class) ?? severity.reason
@@ -66,8 +73,8 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
             {counts.possible > 0 && (
               <p className="mt-1 text-sm text-green-100">
                 {counts.possible} low-confidence {plural(counts.possible, 'area')}{' '}
-                {plural(counts.possible, 'was', 'were')} flagged as possible damage (dashed boxes). They are not counted
-                in the severity score but may be worth a visual check.
+                {plural(counts.possible, 'was', 'were')} flagged as possible damage. They are not counted in the
+                severity score; turn on “Show possible damage” to see them on the image.
               </p>
             )}
           </div>
@@ -80,7 +87,7 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
             src={previewUrl}
             width={result.image.width}
             height={result.image.height}
-            detections={visible}
+            detections={onImage}
           />
 
           <div className={`${card} space-y-3 p-3`}>
@@ -95,16 +102,9 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-asphalt-300">
               <LineSample label={`Solid = confirmed (${counts.confirmed})`} />
               <LineSample label={`Dashed, “?” = possible (${counts.possible})`} dashed />
-              <label className="inline-flex cursor-pointer items-center gap-2 text-white select-none sm:ml-auto">
-                <input
-                  type="checkbox"
-                  checked={showPossible}
-                  onChange={(e) => setShowPossible(e.target.checked)}
-                  disabled={counts.possible === 0}
-                  className="h-4 w-4 accent-marking"
-                />
+              <Toggle className="sm:ml-auto" checked={showPossible} onChange={setShowPossible} disabled={counts.possible === 0}>
                 Show possible damage
-              </label>
+              </Toggle>
             </div>
           </div>
         </div>
@@ -157,11 +157,28 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
       <LaneDivider />
 
       <div className={`${card} p-0`}>
-        <h3 className="border-b border-asphalt-600 px-4 py-3 font-display text-xl font-bold tracking-wide uppercase">
-          Detections ({visible.length})
-        </h3>
-        {visible.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-asphalt-300">No detections to show.</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-asphalt-600 px-4 py-3">
+          <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+            Detections ({counts.confirmed} confirmed
+            {showPossibleRows && counts.possible > 0 ? `, ${counts.possible} possible` : ''})
+          </h3>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {counts.possible > 0 && (
+              <Toggle checked={showPossibleRows} onChange={setShowPossibleRows}>
+                Show {counts.possible} possible {plural(counts.possible, 'detection')}
+              </Toggle>
+            )}
+            {rows.length > 0 && (
+              <Toggle checked={showCoords} onChange={setShowCoords}>
+                Show box coordinates
+              </Toggle>
+            )}
+          </div>
+        </div>
+        {rows.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-asphalt-300">
+            {counts.possible > 0 ? 'No confirmed detections.' : 'No detections to show.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -171,11 +188,13 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
                   <th scope="col" className="px-4 py-2 font-semibold">Damage</th>
                   <th scope="col" className="px-4 py-2 font-semibold">Confidence</th>
                   <th scope="col" className="px-4 py-2 font-semibold">Status</th>
-                  <th scope="col" className="hidden px-4 py-2 font-semibold sm:table-cell">Box (x1, y1, x2, y2)</th>
+                  {showCoords && (
+                    <th scope="col" className="px-4 py-2 font-semibold whitespace-nowrap">Box (x1, y1, x2, y2)</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-asphalt-600">
-                {visible.map((d, i) => (
+                {rows.map((d, i) => (
                   <tr key={`${d.tier}-${i}`}>
                     <td className="px-4 py-2 text-asphalt-400">{i + 1}</td>
                     <td className="px-4 py-2 font-medium whitespace-nowrap">
@@ -194,9 +213,11 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
                         </span>
                       )}
                     </td>
-                    <td className="hidden px-4 py-2 font-mono text-xs text-asphalt-400 sm:table-cell">
-                      {d.bbox.map((v) => Math.round(v)).join(', ')}
-                    </td>
+                    {showCoords && (
+                      <td className="px-4 py-2 font-mono text-xs whitespace-nowrap text-asphalt-400">
+                        {d.bbox.map((v) => Math.round(v)).join(', ')}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -216,5 +237,34 @@ function LineSample({ label, dashed = false }: { label: string; dashed?: boolean
       </svg>
       {label}
     </span>
+  )
+}
+
+function Toggle({
+  checked,
+  onChange,
+  disabled = false,
+  className = '',
+  children,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <label
+      className={`inline-flex items-center gap-2 text-white select-none ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${className}`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        disabled={disabled}
+        className="h-4 w-4 accent-marking"
+      />
+      {children}
+    </label>
   )
 }

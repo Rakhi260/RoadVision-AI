@@ -35,6 +35,24 @@ SEVERITY_CONFIDENCE_THRESHOLD = MIN_CONFIDENCE
 # Must match the image size used during training.
 IMAGE_SIZE = 640
 
+# IoU threshold for YOLO's non-maximum suppression.
+NMS_IOU_THRESHOLD = 0.5
+
+# A possible detection overlapping a confirmed one by more than this IoU
+# is treated as a duplicate and dropped.
+POSSIBLE_DUPLICATE_IOU = 0.5
+
+
+def box_iou(a, b):
+    """Intersection over union of two [x1, y1, x2, y2] boxes."""
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    intersection = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area_a = max(0, a[2] - a[0]) * max(0, a[3] - a[1])
+    area_b = max(0, b[2] - b[0]) * max(0, b[3] - b[1])
+    union = area_a + area_b - intersection
+    return intersection / union if union > 0 else 0.0
+
 
 def load_image(image_path):
     """Open an image upright (applies EXIF rotation from phone photos)."""
@@ -102,6 +120,9 @@ def analyze_pil_image(image):
         # Merge overlapping boxes even when they have different classes,
         # so one damage region is not reported twice.
         agnostic_nms=True,
+        # NMS IoU (Ultralytics default 0.7). 0.5 suppresses more of the
+        # near-duplicate boxes this model produces around one pothole.
+        iou=NMS_IOU_THRESHOLD,
         verbose=False
     )
 
@@ -145,11 +166,26 @@ def analyze_pil_image(image):
         >= SEVERITY_CONFIDENCE_THRESHOLD
     ]
 
+    # A "possible" box that mostly overlaps a confirmed one is a weaker
+    # duplicate of damage already reported, so it is dropped.
     possible_detections = [
         detection
         for detection in detections
         if detection["confidence"]
         < SEVERITY_CONFIDENCE_THRESHOLD
+        and not any(
+            box_iou(detection["bounding_box"], confirmed["bounding_box"])
+            > POSSIBLE_DUPLICATE_IOU
+            for confirmed in confirmed_detections
+        )
+    ]
+
+    # Keep the full list consistent with the two tiers (confidence order).
+    kept = {id(d) for d in confirmed_detections + possible_detections}
+    detections = [
+        detection
+        for detection in detections
+        if id(detection) in kept
     ]
 
     # ----------------------------------------------

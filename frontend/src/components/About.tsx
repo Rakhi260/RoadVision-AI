@@ -5,7 +5,7 @@ const STEPS = [
   },
   {
     title: 'Damage detection',
-    text: 'A YOLO11s model finds longitudinal cracks, transverse cracks, alligator cracks and potholes. Detections with at least 20% confidence are confirmed; 10–20% are shown as possible damage.',
+    text: 'A YOLO11s model finds longitudinal cracks, transverse cracks, alligator cracks and potholes. Detections with at least 20% confidence are confirmed; 10–20% are shown as possible damage, unless they mostly overlap a confirmed box.',
   },
   {
     title: 'Severity',
@@ -15,7 +15,7 @@ const STEPS = [
 
 export default function About({ modelName }: { modelName: string | null }) {
   return (
-    <section id="about" aria-labelledby="about-heading" className="scroll-mt-4">
+    <section id="about" tabIndex={-1} aria-labelledby="about-heading" className="scroll-mt-4 outline-none">
       <h2 id="about-heading" className="font-display text-3xl font-extrabold tracking-wide uppercase">
         How it works
       </h2>

@@ -49,8 +49,9 @@ export default function ImageWithBoxes({ src, width, height, detections }: Props
     // The wrapper shrinks to the image, so the overlay always matches it.
     // Tall (portrait) photos are capped at 75% of the viewport height.
     <div className="flex justify-center overflow-hidden rounded-xl bg-asphalt-950 ring-1 ring-asphalt-600">
-      <div ref={containerRef} className="relative">
-        <img src={src} alt="Analysed road image" className="block h-auto max-h-[75vh] w-auto max-w-full" />
+      {/* Full card width, but no taller than 75% of the viewport. */}
+      <div ref={containerRef} className="relative" style={{ width: `min(100%, calc(75vh * ${width / height}))` }}>
+        <img src={src} alt="Analysed road image" className="block h-auto w-full" />
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full"
         viewBox={`0 0 ${width} ${height}`}
