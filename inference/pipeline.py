@@ -74,13 +74,25 @@ def analyze_image(image_path):
             f"Image not found: {image_path}"
         )
 
+    # Run on the upright PIL image so YOLO, the drawn boxes and the
+    # severity image size all use the same orientation.
+    result = analyze_pil_image(load_image(image_path))
+    result["image"] = str(image_path)
+    return result
+
+
+def analyze_pil_image(image):
+    """
+    Run complete RoadVision analysis on an upright RGB PIL image
+    (already EXIF-transposed, e.g. by load_image).
+
+    Returns the same dict as analyze_image, with "image" set to None.
+    """
+
     # ----------------------------------------------
     # Run YOLO
     # ----------------------------------------------
 
-    # Run on the upright PIL image so YOLO, the drawn boxes and the
-    # severity image size all use the same orientation.
-    image = load_image(image_path)
     image_width, image_height = image.size
 
     results = model.predict(
@@ -155,7 +167,7 @@ def analyze_image(image_path):
     # ----------------------------------------------
 
     return {
-        "image": str(image_path),
+        "image": None,
         "image_width": image_width,
         "image_height": image_height,
         "detections": detections,
