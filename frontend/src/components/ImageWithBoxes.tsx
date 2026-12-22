@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BOX_COLORS, percent } from '../lib'
+import { classColor, percent } from '../lib'
 import type { Detection } from '../types'
 
 interface Props {
@@ -14,6 +14,10 @@ interface Props {
  * uses the image's own pixel size (as returned by the API), so boxes scale
  * with the image at any screen width. Label text and line widths are sized
  * from the displayed width so they stay readable on small screens.
+ *
+ * Colour = damage class. Confirmed: solid line, filled label.
+ * Possible: dashed line, dark label with coloured text and a "?" marker,
+ * so the tier never depends on colour alone.
  */
 export default function ImageWithBoxes({ src, width, height, detections }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -31,9 +35,9 @@ export default function ImageWithBoxes({ src, width, height, detections }: Props
 
   // Image pixels per screen pixel.
   const scale = width / displayWidth
-  const stroke = 2 * scale
+  const stroke = 2.5 * scale
   const fontSize = (displayWidth < 500 ? 10 : 12) * scale
-  const labelHeight = fontSize * 1.4
+  const labelHeight = fontSize * 1.45
 
   // Draw possible boxes first so confirmed ones sit on top.
   const ordered = [...detections].sort((a, b) =>
@@ -42,8 +46,11 @@ export default function ImageWithBoxes({ src, width, height, detections }: Props
   const labels = placeLabels(detections, width, height, fontSize, labelHeight)
 
   return (
-    <div ref={containerRef} className="relative overflow-hidden rounded-xl bg-slate-900">
-      <img src={src} alt="Analysed road image" className="block h-auto w-full" />
+    // The wrapper shrinks to the image, so the overlay always matches it.
+    // Tall (portrait) photos are capped at 75% of the viewport height.
+    <div className="flex justify-center overflow-hidden rounded-xl bg-asphalt-950 ring-1 ring-asphalt-600">
+      <div ref={containerRef} className="relative">
+        <img src={src} alt="Analysed road image" className="block h-auto max-h-[75vh] w-auto max-w-full" />
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full"
         viewBox={`0 0 ${width} ${height}`}
@@ -54,36 +61,57 @@ export default function ImageWithBoxes({ src, width, height, detections }: Props
         {/* All boxes first, then all labels, so no box is drawn over a label. */}
         {ordered.map((d, i) => {
           const [x1, y1, x2, y2] = d.bbox
+          const w = Math.max(0, x2 - x1)
+          const h = Math.max(0, y2 - y1)
           return (
-            <rect
-              key={`box-${d.tier}-${i}`}
-              x={x1}
-              y={y1}
-              width={Math.max(0, x2 - x1)}
-              height={Math.max(0, y2 - y1)}
-              fill="none"
-              stroke={BOX_COLORS[d.tier]}
-              strokeWidth={stroke}
-              strokeDasharray={d.tier === 'possible' ? `${stroke * 3} ${stroke * 2}` : undefined}
-            />
+            <g key={`box-${d.tier}-${i}`}>
+              {/* Dark halo keeps the line visible on bright or busy backgrounds. */}
+              <rect x={x1} y={y1} width={w} height={h} fill="none" stroke="#000" strokeOpacity={0.55} strokeWidth={stroke * 2.2} />
+              <rect
+                x={x1}
+                y={y1}
+                width={w}
+                height={h}
+                fill="none"
+                stroke={classColor(d.class)}
+                strokeWidth={stroke}
+                strokeDasharray={d.tier === 'possible' ? `${stroke * 3} ${stroke * 2.2}` : undefined}
+              />
+            </g>
           )
         })}
-        {labels.map((l) => (
-          <g key={l.key}>
-            <rect x={l.x} y={l.y} width={l.w} height={l.h} fill={BOX_COLORS[l.tier]} opacity={0.9} />
-            <text
-              x={l.x + fontSize * 0.3}
-              y={l.y + l.h * 0.72}
-              fontSize={fontSize}
-              fontWeight={600}
-              fill="#fff"
-              fontFamily="Inter, system-ui, sans-serif"
-            >
-              {l.text}
-            </text>
-          </g>
-        ))}
-      </svg>
+        {labels.map((l) => {
+          const color = classColor(l.cls)
+          const confirmed = l.tier === 'confirmed'
+          return (
+            <g key={l.key}>
+              <rect
+                x={l.x}
+                y={l.y}
+                width={l.w}
+                height={l.h}
+                rx={fontSize * 0.2}
+                fill={confirmed ? color : '#111214'}
+                fillOpacity={confirmed ? 1 : 0.88}
+                stroke={confirmed ? 'none' : color}
+                strokeWidth={stroke * 0.6}
+                strokeDasharray={confirmed ? undefined : `${stroke * 1.6} ${stroke}`}
+              />
+              <text
+                x={l.x + fontSize * 0.35}
+                y={l.y + l.h * 0.72}
+                fontSize={fontSize}
+                fontWeight={700}
+                fill={confirmed ? '#111214' : color}
+                fontFamily="Inter, system-ui, sans-serif"
+              >
+                {l.text}
+              </text>
+            </g>
+          )
+        })}
+        </svg>
+      </div>
     </div>
   )
 }
@@ -91,6 +119,7 @@ export default function ImageWithBoxes({ src, width, height, detections }: Props
 interface PlacedLabel {
   key: string
   text: string
+  cls: string
   tier: Detection['tier']
   x: number
   y: number
@@ -124,12 +153,12 @@ function placeLabels(
 
   for (const { d, i } of byPriority) {
     const [x1, y1, , y2] = d.bbox
-    const text = `${d.class} ${percent(d.confidence)}`
-    const w = text.length * fontSize * 0.58 + fontSize * 0.6
+    const text = `${d.class}${d.tier === 'possible' ? '?' : ''} ${percent(d.confidence)}`
+    const w = text.length * fontSize * 0.6 + fontSize * 0.7
     const x = Math.min(Math.max(0, x1), Math.max(0, width - w))
     const clampY = (y: number) => Math.min(Math.max(0, y), Math.max(0, height - h))
     const candidates = [y1 - h, y1, y2, y2 - h].map((y) => ({
-      key: `label-${d.tier}-${i}`, text, tier: d.tier, x, y: clampY(y), w, h,
+      key: `label-${d.tier}-${i}`, text, cls: d.class, tier: d.tier, x, y: clampY(y), w, h,
     }))
     placed.push(candidates.find((c) => !placed.some((p) => overlaps(c, p))) ?? candidates[0])
   }

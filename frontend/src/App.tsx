@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { analyzeImage, ApiError, getHealth } from './api'
 import About from './components/About'
+import Footer from './components/Footer'
+import Hero from './components/Hero'
+import LaneDivider from './components/LaneDivider'
 import ResultView from './components/ResultView'
 import { ErrorCard, LoadingCard, NotRoadCard } from './components/StatusMessages'
 import UploadPanel from './components/UploadPanel'
 import { validateFile } from './lib'
+import { sampleUrl, type Sample } from './samples'
 import type { AnalyzeNotRoad, AnalyzeOk } from './types'
 
 type Phase =
@@ -14,6 +18,10 @@ type Phase =
   | { kind: 'result'; data: AnalyzeOk }
   | { kind: 'error'; message: string }
 
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 export default function App() {
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -21,6 +29,8 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [modelName, setModelName] = useState<string | null>(null)
   const requestId = useRef(0)
+  const uploadRef = useRef<HTMLElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,25 +48,35 @@ export default function App() {
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  function selectFile(selected: File) {
+  // Bring results into view when they arrive.
+  useEffect(() => {
+    if (phase.kind === 'result') {
+      mainRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    }
+  }, [phase.kind])
+
+  /** Validate and select a file; returns it if it can be analysed. */
+  function selectFile(selected: File): File | null {
+    requestId.current++
     const error = validateFile(selected)
     setFileError(error)
     setPhase({ kind: 'idle' })
     if (error) {
       setFile(null)
       setPreviewUrl(null)
-      return
+      return null
     }
     setFile(selected)
     setPreviewUrl(URL.createObjectURL(selected))
+    return selected
   }
 
-  async function analyze() {
-    if (!file) return
+  async function analyze(target: File | null = file) {
+    if (!target) return
     const id = ++requestId.current
     setPhase({ kind: 'loading' })
     try {
-      const data = await analyzeImage(file, file.name)
+      const data = await analyzeImage(target, target.name)
       if (id !== requestId.current) return
       setPhase(data.status === 'not_road' ? { kind: 'not_road', data } : { kind: 'result', data })
     } catch (err) {
@@ -67,6 +87,22 @@ export default function App() {
     }
   }
 
+  async function analyzeSample(sample: Sample) {
+    let sampleFile: File
+    try {
+      const res = await fetch(sampleUrl(sample))
+      if (!res.ok) throw new Error(String(res.status))
+      const blob = await res.blob()
+      sampleFile = new File([blob], sample.file, { type: blob.type || 'image/jpeg' })
+    } catch {
+      setPhase({ kind: 'error', message: `Couldn't load the sample image “${sample.title}”.` })
+      return
+    }
+    const selected = selectFile(sampleFile)
+    uploadRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    void analyze(selected)
+  }
+
   function reset() {
     requestId.current++
     setFile(null)
@@ -75,47 +111,63 @@ export default function App() {
     setPhase({ kind: 'idle' })
   }
 
+  const busy = phase.kind === 'loading'
+
   return (
-    <div className="min-h-screen">
-      <header className="bg-slate-900 text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">RoadVision AI</h1>
-            <p className="text-sm text-slate-300">Road damage detection and severity assessment</p>
-          </div>
-          <a href="#about" className="text-sm font-medium text-slate-300 hover:text-white">
-            About
+    <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded focus:bg-marking focus:px-3 focus:py-2 focus:font-semibold focus:text-asphalt-950"
+      >
+        Skip to content
+      </a>
+
+      <header className="border-b border-asphalt-700 bg-asphalt-950/70">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <span className="inline-flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
+            RoadVision <span className="text-marking">AI</span>
+          </span>
+          <a href="#about" className="text-sm font-semibold text-asphalt-300 hover:text-white">
+            How it works
           </a>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {phase.kind === 'result' && previewUrl && file ? (
-          <ResultView result={phase.data} previewUrl={previewUrl} fileName={file.name} onReset={reset} />
-        ) : (
-          <>
-            <UploadPanel
-              file={file}
-              previewUrl={previewUrl}
-              busy={phase.kind === 'loading'}
-              error={fileError}
-              onSelect={selectFile}
-              onAnalyze={analyze}
-            />
-            {phase.kind === 'loading' && <LoadingCard />}
-            {phase.kind === 'not_road' && (
-              <NotRoadCard roadScore={phase.data.road_score} message={phase.data.message} />
-            )}
-            {phase.kind === 'error' && <ErrorCard message={phase.message} onRetry={analyze} />}
-          </>
-        )}
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
+        <Hero busy={busy} onSample={analyzeSample} />
+
+        <LaneDivider className="my-6" />
+
+        <main id="main" ref={mainRef} className="scroll-mt-4 space-y-6">
+          {phase.kind === 'result' && previewUrl && file ? (
+            <ResultView result={phase.data} previewUrl={previewUrl} fileName={file.name} onReset={reset} />
+          ) : (
+            <>
+              <UploadPanel
+                panelRef={uploadRef}
+                file={file}
+                previewUrl={previewUrl}
+                busy={busy}
+                error={fileError}
+                onSelect={selectFile}
+                onAnalyze={() => void analyze()}
+              />
+              {busy && <LoadingCard />}
+              {phase.kind === 'not_road' && (
+                <NotRoadCard roadScore={phase.data.road_score} message={phase.data.message} />
+              )}
+              {phase.kind === 'error' && <ErrorCard message={phase.message} onRetry={() => void analyze()} />}
+            </>
+          )}
+        </main>
+
+        <LaneDivider className="my-8" />
 
         <About modelName={modelName} />
-      </main>
+      </div>
 
-      <footer className="pb-8 text-center text-xs text-slate-400">
-        RoadVision AI · results are an aid, not a substitute for on-site inspection
-      </footer>
+      <Footer />
     </div>
   )
 }

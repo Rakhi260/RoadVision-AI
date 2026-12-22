@@ -15,27 +15,38 @@ const STEPS = [
 
 export default function About({ modelName }: { modelName: string | null }) {
   return (
-    <section id="about" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-      <h2 className="text-lg font-semibold text-slate-900">About RoadVision AI</h2>
+    <section id="about" aria-labelledby="about-heading" className="scroll-mt-4">
+      <h2 id="about-heading" className="font-display text-3xl font-extrabold tracking-wide uppercase">
+        How it works
+      </h2>
       <ol className="mt-4 grid gap-4 md:grid-cols-3">
         {STEPS.map((step, i) => (
-          <li key={step.title} className="rounded-xl bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-blue-700">
-              {i + 1}. {step.title}
+          <li key={step.title} className="rounded-2xl border border-asphalt-600 bg-asphalt-800/90 p-4">
+            <p className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-marking font-display text-lg font-extrabold text-asphalt-950"
+              >
+                {i + 1}
+              </span>
+              <span className="font-display text-xl font-bold tracking-wide uppercase">
+                <span className="sr-only">Step {i + 1}: </span>
+                {step.title}
+              </span>
             </p>
-            <p className="mt-1 text-sm text-slate-600">{step.text}</p>
+            <p className="mt-2 text-sm text-asphalt-300">{step.text}</p>
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-sm text-slate-600">
-        <span className="font-semibold text-slate-800">Model:</span> YOLO11s v2, trained on RDD2022 + SVRDD
+      <p className="mt-4 text-sm text-asphalt-300">
+        <span className="font-semibold text-white">Model:</span> YOLO11s v2, trained on RDD2022 + SVRDD
         {modelName && (
           <>
             {' '}
-            (<code className="rounded bg-slate-100 px-1 text-xs">{modelName}</code>)
+            (<code className="rounded bg-asphalt-700 px-1 text-xs text-white">{modelName}</code>)
           </>
         )}
-        . On the RDD test split (3,157 images) it scores <span className="font-semibold">mAP50 0.529</span>.
+        . On the RDD test split (3,157 images) it scores <span className="font-semibold text-marking">mAP50 0.529</span>.
       </p>
     </section>
   )
