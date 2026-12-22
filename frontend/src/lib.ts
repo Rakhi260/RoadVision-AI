@@ -14,34 +14,56 @@ export function validateFile(file: File): string | null {
   return null
 }
 
-export const BOX_COLORS = {
-  confirmed: '#dc2626', // red-600
-  possible: '#f97316', // orange-500
-} as const
+/**
+ * One colour per damage class. Bright hues that stand out on road photos;
+ * label text on them is near-black (contrast >= 7:1), and on the dark
+ * "possible" label background the coloured text is >= 7:1 too.
+ */
+export const CLASS_COLORS: Record<string, string> = {
+  Pothole: '#ff6b3d', // red-orange
+  'Alligator Crack': '#e879f9', // magenta
+  'Longitudinal Crack': '#22d3ee', // cyan
+  'Transverse Crack': '#a3e635', // lime
+}
 
-export const LEVEL_STYLES: Record<SeverityLevel, { card: string; badge: string; bar: string }> = {
-  'No Damage': {
-    card: 'border-emerald-200 bg-emerald-50',
-    badge: 'bg-emerald-600 text-white',
-    bar: 'bg-emerald-500',
-  },
-  Low: {
-    card: 'border-yellow-200 bg-yellow-50',
-    badge: 'bg-yellow-400 text-yellow-950',
-    bar: 'bg-yellow-400',
-  },
-  Moderate: {
-    card: 'border-orange-200 bg-orange-50',
-    badge: 'bg-orange-500 text-white',
-    bar: 'bg-orange-500',
-  },
-  Severe: {
-    card: 'border-red-200 bg-red-50',
-    badge: 'bg-red-600 text-white',
-    bar: 'bg-red-600',
-  },
+export const CLASS_ORDER = ['Pothole', 'Alligator Crack', 'Longitudinal Crack', 'Transverse Crack']
+
+export function classColor(name: string): string {
+  return CLASS_COLORS[name] ?? '#ffffff'
+}
+
+/** Severity level colours on the dark theme. Text on them is near-black. */
+export const LEVEL_COLORS: Record<SeverityLevel, string> = {
+  'No Damage': '#4ade80',
+  Low: '#ffc72c',
+  Moderate: '#fb923c',
+  Severe: '#f87171',
 }
 
 export function percent(value: number): string {
   return `${Math.round(value * 100)}%`
+}
+
+/** "1 pothole", "8 potholes", "2 alligator cracks" */
+export function countNoun(count: number, className: string): string {
+  const noun = className.toLowerCase()
+  return `${count} ${count === 1 ? noun : `${noun}s`}`
+}
+
+/** "a", "a and b", "a, b and c" */
+export function joinList(items: string[]): string {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+/** "8 potholes and 1 alligator crack detected." from per-class counts. */
+export function damageSummary(perClass: Record<string, number>): string | null {
+  const entries = Object.entries(perClass).filter(([, n]) => n > 0)
+  if (entries.length === 0) return null
+  entries.sort((a, b) => b[1] - a[1] || CLASS_ORDER.indexOf(a[0]) - CLASS_ORDER.indexOf(b[0]))
+  return `${joinList(entries.map(([name, n]) => countNoun(n, name)))} detected.`
+}
+
+export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return count === 1 ? singular : pluralForm
 }

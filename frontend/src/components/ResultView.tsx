@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { BOX_COLORS, LEVEL_STYLES, percent } from '../lib'
+import { CLASS_ORDER, classColor, countNoun, damageSummary, percent, plural } from '../lib'
 import type { AnalyzeOk } from '../types'
 import ImageWithBoxes from './ImageWithBoxes'
+import LaneDivider from './LaneDivider'
+import SeverityGauge from './SeverityGauge'
 
 interface Props {
   result: AnalyzeOk
@@ -10,50 +12,69 @@ interface Props {
   onReset: () => void
 }
 
+const card = 'rounded-2xl border border-asphalt-600 bg-asphalt-800/90 p-4 shadow-lg shadow-black/20'
+const cardTitle = 'font-display text-sm font-bold tracking-[0.14em] text-asphalt-300 uppercase'
+
 export default function ResultView({ result, previewUrl, fileName, onReset }: Props) {
   const [showPossible, setShowPossible] = useState(true)
   const { severity, counts, detections } = result
   const visible = showPossible ? detections : detections.filter((d) => d.tier === 'confirmed')
   const goodRoad = counts.confirmed === 0
-  const level = LEVEL_STYLES[severity.level] ?? LEVEL_STYLES['No Damage']
-  const perClass = Object.entries(counts.per_class).sort((a, b) => b[1] - a[1])
+  const severe = severity.level === 'Severe'
+  const summary = damageSummary(counts.per_class) ?? severity.reason
+  const perClass = Object.entries(counts.per_class).sort(
+    (a, b) => b[1] - a[1] || CLASS_ORDER.indexOf(a[0]) - CLASS_ORDER.indexOf(b[0]),
+  )
+  // Legend: the four known classes, plus any unexpected class the API returns.
+  const legendClasses = [...CLASS_ORDER, ...new Set(detections.map((d) => d.class).filter((c) => !CLASS_ORDER.includes(c)))]
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-labelledby="results-heading" className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-slate-900">Results</h2>
-          <p className="truncate text-sm text-slate-500">{fileName}</p>
+          <h2 id="results-heading" className="font-display text-3xl font-extrabold tracking-wide uppercase">
+            Results
+          </h2>
+          <p className="truncate text-sm text-asphalt-300">{fileName}</p>
         </div>
         <button
           type="button"
           onClick={onReset}
-          className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+          className="rounded-lg bg-marking px-5 py-2.5 font-display text-lg font-bold tracking-wide text-asphalt-950 uppercase shadow hover:bg-marking-dark"
         >
           Analyze another image
         </button>
       </div>
 
       {result.gate === 'warn' && (
-        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong className="font-semibold">This image may not be a road.</strong> The road check was unsure
-          (road score {result.road_score.toFixed(2)}), so these results may be unreliable.
+        <div role="status" className="flex gap-3 rounded-xl border-2 border-marking bg-asphalt-800 p-4 text-sm">
+          <span aria-hidden="true" className="text-xl leading-none text-marking">⚠</span>
+          <p>
+            <strong className="font-semibold text-marking">This image may not be a road.</strong>{' '}
+            <span className="text-asphalt-300">
+              The road check was unsure (road score {result.road_score.toFixed(2)}), so these results may be unreliable.
+            </span>
+          </p>
         </div>
       )}
 
       {goodRoad && (
-        <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900">
-          <p className="font-semibold">No damage detected — the road appears to be in good condition.</p>
-          {counts.possible > 0 && (
-            <p className="mt-1 text-sm">
-              {counts.possible} low-confidence area{counts.possible === 1 ? ' was' : 's were'} flagged as possible
-              damage (orange, dashed). They are not counted in the severity score but may be worth a visual check.
-            </p>
-          )}
+        <div role="status" className="flex gap-3 rounded-xl border-2 border-green-400 bg-green-950/60 p-4">
+          <span aria-hidden="true" className="text-xl leading-none text-green-400">✓</span>
+          <div>
+            <p className="font-semibold text-green-300">No damage detected — the road appears to be in good condition.</p>
+            {counts.possible > 0 && (
+              <p className="mt-1 text-sm text-green-100">
+                {counts.possible} low-confidence {plural(counts.possible, 'area')}{' '}
+                {plural(counts.possible, 'was', 'were')} flagged as possible damage (dashed boxes). They are not counted
+                in the severity score but may be worth a visual check.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           <ImageWithBoxes
             src={previewUrl}
@@ -61,98 +82,119 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
             height={result.image.height}
             detections={visible}
           />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
-            <Legend color={BOX_COLORS.confirmed} label={`Confirmed (${counts.confirmed})`} />
-            <Legend color={BOX_COLORS.possible} label={`Possible (${counts.possible})`} dashed />
-            <label className="ml-auto inline-flex cursor-pointer items-center gap-2 select-none">
-              <input
-                type="checkbox"
-                checked={showPossible}
-                onChange={(e) => setShowPossible(e.target.checked)}
-                disabled={counts.possible === 0}
-                className="h-4 w-4 accent-orange-500"
-              />
-              Show possible damage
-            </label>
+
+          <div className={`${card} space-y-3 p-3`}>
+            <ul aria-label="Damage classes" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {legendClasses.map((name) => (
+                <li key={name} className="inline-flex items-center gap-2">
+                  <span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: classColor(name) }} />
+                  {name}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-asphalt-300">
+              <LineSample label={`Solid = confirmed (${counts.confirmed})`} />
+              <LineSample label={`Dashed, “?” = possible (${counts.possible})`} dashed />
+              <label className="inline-flex cursor-pointer items-center gap-2 text-white select-none sm:ml-auto">
+                <input
+                  type="checkbox"
+                  checked={showPossible}
+                  onChange={(e) => setShowPossible(e.target.checked)}
+                  disabled={counts.possible === 0}
+                  className="h-4 w-4 accent-marking"
+                />
+                Show possible damage
+              </label>
+            </div>
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:content-start">
-          <div className={`rounded-2xl border p-4 ${level.card}`}>
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Severity</p>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className={`rounded-full px-3 py-1 text-sm font-bold ${level.badge}`}>{severity.level}</span>
-              <span className="text-2xl font-bold text-slate-900">
-                {severity.score.toFixed(1)}
-                <span className="text-sm font-medium text-slate-500"> / 10</span>
-              </span>
+          <div className={`${card} overflow-hidden p-0 ${severe ? 'border-marking' : ''}`}>
+            {severe && <div aria-hidden="true" className="hazard-stripes h-3" />}
+            <div className="p-4">
+              <p className={cardTitle}>Severity</p>
+              <SeverityGauge score={severity.score} level={severity.level} />
+              <p className="mt-1 text-center text-sm text-asphalt-300">{summary}</p>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/80">
-              <div className={`h-full ${level.bar}`} style={{ width: `${Math.min(100, severity.score * 10)}%` }} />
-            </div>
-            <p className="mt-2 text-sm text-slate-700">{severity.reason}</p>
+            {severe && <div aria-hidden="true" className="hazard-stripes h-3" />}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Road score</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">{result.road_score.toFixed(2)}</p>
-            <p className="mt-1 text-sm text-slate-600">
+          <div className={card}>
+            <p className={cardTitle}>Road score</p>
+            <p className="mt-1 font-display text-4xl font-extrabold">{result.road_score.toFixed(2)}</p>
+            <p className="text-sm text-asphalt-300">
               {result.gate === 'pass' ? 'Confidently recognised as a road.' : 'Possibly not a road.'}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:col-span-2 lg:col-span-1">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Confirmed damage by type</p>
+          <div className={`${card} sm:col-span-2 lg:col-span-1`}>
+            <p className={cardTitle}>Confirmed damage by type</p>
             {perClass.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-600">None</p>
+              <p className="mt-2 text-sm text-asphalt-300">None</p>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-100">
+              <ul className="mt-2 divide-y divide-asphalt-600">
                 {perClass.map(([name, n]) => (
-                  <li key={name} className="flex justify-between py-1.5 text-sm">
-                    <span>{name}</span>
-                    <span className="font-semibold">{n}</span>
+                  <li key={name} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="inline-flex items-center gap-2">
+                      <span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: classColor(name) }} />
+                      {name}
+                    </span>
+                    <span className="font-display text-xl font-bold">{n}</span>
                   </li>
                 ))}
               </ul>
             )}
+            <p className="mt-2 text-xs text-asphalt-400">
+              {counts.possible > 0
+                ? `Plus ${countNoun(counts.possible, 'possible detection')} not counted in severity.`
+                : 'No low-confidence detections.'}
+            </p>
           </div>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <h3 className="border-b border-slate-200 px-4 py-3 font-semibold text-slate-900">
+      <LaneDivider />
+
+      <div className={`${card} p-0`}>
+        <h3 className="border-b border-asphalt-600 px-4 py-3 font-display text-xl font-bold tracking-wide uppercase">
           Detections ({visible.length})
         </h3>
         {visible.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-slate-600">No detections to show.</p>
+          <p className="px-4 py-4 text-sm text-asphalt-300">No detections to show.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+              <thead className="bg-asphalt-700/60 text-xs tracking-wider text-asphalt-300 uppercase">
                 <tr>
-                  <th className="px-4 py-2 font-semibold">#</th>
-                  <th className="px-4 py-2 font-semibold">Damage</th>
-                  <th className="px-4 py-2 font-semibold">Confidence</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="hidden px-4 py-2 font-semibold sm:table-cell">Box (x1, y1, x2, y2)</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">#</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Damage</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Confidence</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Status</th>
+                  <th scope="col" className="hidden px-4 py-2 font-semibold sm:table-cell">Box (x1, y1, x2, y2)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-asphalt-600">
                 {visible.map((d, i) => (
                   <tr key={`${d.tier}-${i}`}>
-                    <td className="px-4 py-2 text-slate-500">{i + 1}</td>
-                    <td className="px-4 py-2 font-medium whitespace-nowrap">{d.class}</td>
-                    <td className="px-4 py-2">{percent(d.confidence)}</td>
-                    <td className="px-4 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          d.tier === 'confirmed' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'
-                        }`}
-                      >
-                        {d.tier === 'confirmed' ? 'Confirmed' : 'Possible'}
+                    <td className="px-4 py-2 text-asphalt-400">{i + 1}</td>
+                    <td className="px-4 py-2 font-medium whitespace-nowrap">
+                      <span className="inline-flex items-center gap-2">
+                        <span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: classColor(d.class) }} />
+                        {d.class}
                       </span>
                     </td>
-                    <td className="hidden px-4 py-2 font-mono text-xs text-slate-500 sm:table-cell">
+                    <td className="px-4 py-2 tabular-nums">{percent(d.confidence)}</td>
+                    <td className="px-4 py-2">
+                      {d.tier === 'confirmed' ? (
+                        <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-asphalt-950">Confirmed</span>
+                      ) : (
+                        <span className="rounded-full border border-dashed border-asphalt-300 px-2 py-0.5 text-xs font-semibold text-asphalt-300">
+                          Possible
+                        </span>
+                      )}
+                    </td>
+                    <td className="hidden px-4 py-2 font-mono text-xs text-asphalt-400 sm:table-cell">
                       {d.bbox.map((v) => Math.round(v)).join(', ')}
                     </td>
                   </tr>
@@ -166,14 +208,12 @@ export default function ResultView({ result, previewUrl, fileName, onReset }: Pr
   )
 }
 
-function Legend({ color, label, dashed = false }: { color: string; label: string; dashed?: boolean }) {
+function LineSample({ label, dashed = false }: { label: string; dashed?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className="inline-block h-3 w-5 rounded-sm border-2"
-        style={{ borderColor: color, borderStyle: dashed ? 'dashed' : 'solid' }}
-      />
+      <svg aria-hidden="true" width="26" height="8" viewBox="0 0 26 8">
+        <line x1="1" y1="4" x2="25" y2="4" stroke="#fff" strokeWidth="3" strokeDasharray={dashed ? '5 3' : undefined} />
+      </svg>
       {label}
     </span>
   )

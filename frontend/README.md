@@ -45,15 +45,22 @@ default CORS origin. If you serve the frontend from another origin, add it to
 ## Layout
 
 ```
+public/samples/            road1/3/4.jpg, the one-click hero samples (from test_images/)
 src/
   api.ts                    fetch wrapper: analyzeImage, getHealth, friendly errors
   types.ts                  API response types
-  lib.ts                    file validation, colours, formatting
+  lib.ts                    file validation, class/level colours, pluralisation
+  samples.ts                hero sample list
+  index.css                 theme: asphalt texture, lane lines, hazard stripes, scan line
   App.tsx                   screen state: idle / loading / not road / results / error
   components/
-    UploadPanel.tsx         drag-and-drop or file picker, preview, Analyze
-    ResultView.tsx          banners, severity / road score / per-class cards, table
-    ImageWithBoxes.tsx      SVG box overlay with label placement
+    Hero.tsx                title, tagline, sample images
+    UploadPanel.tsx         drag-and-drop or file picker, preview, scan line, Analyze
+    ResultView.tsx          banners, legend, severity / road score / per-class cards, table
+    ImageWithBoxes.tsx      SVG box overlay (colour per class) with label placement
+    SeverityGauge.tsx       0-10 semicircle gauge
     StatusMessages.tsx      loading, not-a-road and error cards
     About.tsx               how it works
+    LaneDivider.tsx         dashed road-marking divider
+    Footer.tsx              disclaimer
 ```
