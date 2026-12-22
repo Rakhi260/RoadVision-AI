@@ -92,7 +92,7 @@ The thresholds are in `inference/config.py`.
 | `severity.level`      | string | e.g. `"No Damage"`, `"Low"`, `"Moderate"` or `"Severe"` |
 | `severity.reason`     | string | Human-readable summary |
 | `counts.confirmed`    | int    | Detections with confidence ≥ 0.20 (used for severity) |
-| `counts.possible`     | int    | Detections with 0.10 ≤ confidence < 0.20 |
+| `counts.possible`     | int    | Detections with 0.10 ≤ confidence < 0.20, excluding any whose box overlaps a confirmed box with IoU > 0.5 (treated as duplicates) |
 | `counts.per_class`    | object | Class name → number of **confirmed** detections |
 | `detections[]`        | array  | Confirmed detections first, then possible ones, each by confidence, highest first |
 | `detections[].class`  | string | `"Longitudinal Crack"`, `"Transverse Crack"`, `"Alligator Crack"` or `"Pothole"` |
@@ -112,20 +112,15 @@ Real response for `test_images/road1.jpg`:
   "gate": "pass",
   "road_score": 0.999,
   "image": {"width": 612, "height": 408},
-  "severity": {"score": 10, "level": "Severe", "reason": "5 Pothole, 1 Alligator Crack detected."},
-  "counts": {"confirmed": 6, "possible": 5, "per_class": {"Pothole": 5, "Alligator Crack": 1}},
+  "severity": {"score": 10, "level": "Severe", "reason": "4 Pothole, 1 Alligator Crack detected."},
+  "counts": {"confirmed": 5, "possible": 1, "per_class": {"Pothole": 4, "Alligator Crack": 1}},
   "detections": [
     {"class": "Pothole", "confidence": 0.627, "bbox": [198.74, 154.57, 418.76, 225.45], "tier": "confirmed"},
     {"class": "Pothole", "confidence": 0.548, "bbox": [255.57, 215.99, 476.65, 302.5], "tier": "confirmed"},
     {"class": "Alligator Crack", "confidence": 0.493, "bbox": [0.0, 205.57, 154.31, 406.98], "tier": "confirmed"},
     {"class": "Pothole", "confidence": 0.367, "bbox": [15.66, 208.64, 58.32, 237.09], "tier": "confirmed"},
-    {"class": "Pothole", "confidence": 0.364, "bbox": [197.29, 158.97, 380.03, 216.77], "tier": "confirmed"},
     {"class": "Pothole", "confidence": 0.229, "bbox": [146.16, 86.18, 252.63, 131.4], "tier": "confirmed"},
-    {"class": "Pothole", "confidence": 0.177, "bbox": [193.71, 154.47, 473.92, 286.49], "tier": "possible"},
-    {"class": "Pothole", "confidence": 0.164, "bbox": [224.06, 182.62, 481.29, 300.79], "tier": "possible"},
-    {"class": "Alligator Crack", "confidence": 0.163, "bbox": [0.0, 126.12, 159.71, 405.23], "tier": "possible"},
-    {"class": "Pothole", "confidence": 0.126, "bbox": [286.24, 155.39, 415.99, 218.71], "tier": "possible"},
-    {"class": "Pothole", "confidence": 0.121, "bbox": [184.11, 150.84, 465.29, 245.04], "tier": "possible"}
+    {"class": "Pothole", "confidence": 0.177, "bbox": [193.71, 154.47, 473.92, 286.49], "tier": "possible"}
   ]
 }
 ```

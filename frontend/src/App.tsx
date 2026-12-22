@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { analyzeImage, ApiError, getHealth } from './api'
 import About from './components/About'
 import Footer from './components/Footer'
@@ -20,6 +20,26 @@ type Phase =
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Remove a leftover #fragment (e.g. #about) from the address bar. */
+function clearHash() {
+  if (window.location.hash) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  }
+}
+
+/**
+ * In-page link handler: scroll to and focus the target without putting
+ * its #id in the URL, so the address never gets stuck on a section.
+ */
+function scrollToSection(e: MouseEvent<HTMLAnchorElement>, id: string) {
+  const target = document.getElementById(id)
+  if (!target) return
+  e.preventDefault()
+  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  target.focus({ preventScroll: true })
+  clearHash()
 }
 
 export default function App() {
@@ -48,9 +68,10 @@ export default function App() {
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  // Bring results into view when they arrive.
+  // Bring results into view when they arrive, and drop any #section hash.
   useEffect(() => {
     if (phase.kind === 'result') {
+      clearHash()
       mainRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
     }
   }, [phase.kind])
@@ -74,6 +95,7 @@ export default function App() {
   async function analyze(target: File | null = file) {
     if (!target) return
     const id = ++requestId.current
+    clearHash()
     setPhase({ kind: 'loading' })
     try {
       const data = await analyzeImage(target, target.name)
@@ -117,6 +139,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       <a
         href="#main"
+        onClick={(e) => scrollToSection(e, 'main')}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded focus:bg-marking focus:px-3 focus:py-2 focus:font-semibold focus:text-asphalt-950"
       >
         Skip to content
@@ -128,7 +151,7 @@ export default function App() {
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
             RoadVision <span className="text-marking">AI</span>
           </span>
-          <a href="#about" className="text-sm font-semibold text-asphalt-300 hover:text-white">
+          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="text-sm font-semibold text-asphalt-300 hover:text-white">
             How it works
           </a>
         </div>
@@ -139,7 +162,7 @@ export default function App() {
 
         <LaneDivider className="my-6" />
 
-        <main id="main" ref={mainRef} className="scroll-mt-4 space-y-6">
+        <main id="main" ref={mainRef} tabIndex={-1} className="scroll-mt-4 space-y-6 outline-none">
           {phase.kind === 'result' && previewUrl && file ? (
             <ResultView result={phase.data} previewUrl={previewUrl} fileName={file.name} onReset={reset} />
           ) : (
